@@ -69,7 +69,8 @@ export async function execute(interaction) {
       .setDescription('add a description / markdown supported')
       .addFields(
         { name: 'File Name', value: file.name },
-        { name: 'File URL', value: file.url }
+        { name: 'File URL', value: file.url },
+        { name: 'File Size', value: file.size.toString() }
       );
 
     const row = new ActionRowBuilder().addComponents(
