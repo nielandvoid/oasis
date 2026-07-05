@@ -120,18 +120,26 @@ async function handleDescSubmit(interaction, type) {
       .setStyle(ButtonStyle.Danger)
   );
 
-  const messageOptions = { embeds: [reviewEmbed], components: [row] };
-  if (type === 'file' && file) {
-    messageOptions.files = [{ attachment: file.url, name: file.name }];
-  }
-
-  await reviewChannel.send(messageOptions);
-
   await interaction.update({ 
     content: 'sent for review.', 
     embeds: [],
     components: []
   });
+
+  const messageOptions = { embeds: [reviewEmbed], components: [row] };
+  if (type === 'file' && file) {
+    messageOptions.files = [{ attachment: file.url, name: file.name }];
+  }
+
+  try {
+    await reviewChannel.send(messageOptions);
+  } catch (error) {
+    console.error('Error sending submission to review channel:', error);
+    await interaction.followUp({ 
+      content: 'could not send for review. try again.', 
+      ephemeral: true 
+    }).catch(() => null);
+  }
 }
 
 async function handleApprove(interaction) {
