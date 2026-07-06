@@ -74,7 +74,7 @@ export async function execute(interaction) {
     
     const embed = new EmbedBuilder()
       .setTitle('Server Settings')
-      .setColor('#3498db')
+      .setColor('#ffffff')
       .setDescription('server settings')
       .addFields(
         { 

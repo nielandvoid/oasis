@@ -80,7 +80,7 @@ export async function execute(interaction) {
 
     const draftEmbed = new EmbedBuilder()
       .setTitle(`Draft: ${title}`)
-      .setColor('#3498db')
+      .setColor('#ffffff')
       .setDescription('add a description / markdown supported')
       .addFields({ name: 'URL', value: url });
 
@@ -106,7 +106,7 @@ export async function execute(interaction) {
 
     const draftEmbed = new EmbedBuilder()
       .setTitle(`Draft: ${title}`)
-      .setColor('#3498db')
+      .setColor('#ffffff')
       .setDescription('add a description / markdown supported');
 
     const fields = [];

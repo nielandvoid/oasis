@@ -6,9 +6,9 @@ export const data = new SlashCommandBuilder()
 
 export async function execute(interaction) {
   const helpEmbed = new EmbedBuilder()
-    .setTitle('Oasis Command Help')
-    .setColor('#3498db')
-    .setDescription('commands')
+     .setTitle('Oasis Command Help')
+     .setColor('#ffffff')
+     .setDescription('commands')
     .addFields(
       { 
         name: '<:files:1523716237748732005> `/submit file`', 

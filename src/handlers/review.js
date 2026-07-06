@@ -101,7 +101,7 @@ async function handleDescSubmit(interaction, type, tagId) {
 
   const reviewEmbed = new EmbedBuilder()
     .setTitle('Pending Review')
-    .setColor('#3498db')
+    .setColor('#ffffff')
     .setDescription(`sent for review.`)
     .addFields(
       { name: 'Title', value: title, inline: false },
