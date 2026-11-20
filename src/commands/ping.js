@@ -6,10 +6,8 @@ export const data = new SlashCommandBuilder()
   .setDescription('show gateway and API latency');
 
 export async function execute(interaction) {
-  await interaction.deferReply();
-  const sent = await interaction.fetchReply();
-  const latency = sent.createdTimestamp - interaction.createdTimestamp;
+  const latency = Date.now() - interaction.createdTimestamp;
   const apiLatency = Math.round(interaction.client.ws.ping);
 
-  await interaction.editReply(pingView(latency, apiLatency));
+  await interaction.reply(pingView(latency, apiLatency));
 }
