@@ -1,5 +1,6 @@
 import { SlashCommandBuilder, InteractionContextType, PermissionFlagsBits, ChannelType, MessageFlags } from 'discord.js';
-import { setGuildConfig, getGuildConfig, numberResources } from '../database.js';
+import { setGuildConfig, getGuildConfig, numberResources, listResources } from '../database.js';
+import { refreshPost } from './resource.js';
 import { configView } from '../ui.js';
 import { backfill } from '../backfill.js';
 
@@ -51,7 +52,14 @@ export const data = new SlashCommandBuilder()
     subcommand
       .setName('reindex')
       .setDescription('Add resources published before /search existed to the search index')
+  )
+  .addSubcommand(subcommand =>
+    subcommand
+      .setName('refresh')
+      .setDescription('Redraw every published resource in the current layout')
   );
+
+const refreshing = new Set();
 
 export async function execute(interaction) {
   if (!interaction.guildId || !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
@@ -121,5 +129,38 @@ export async function execute(interaction) {
       console.error('Error reindexing resources:', error);
       await done('Could not read the public channel. Check that the bot can view it and read its history.');
     }
+  } else if (subcommand === 'refresh') {
+    if (refreshing.has(guildId)) {
+      await interaction.reply({ content: 'A refresh is already running in this server.', flags: MessageFlags.Ephemeral });
+      return;
+    }
+    const resources = await listResources(guildId);
+    if (!resources.length) {
+      await interaction.reply({ content: 'There are no published resources to refresh.', flags: MessageFlags.Ephemeral });
+      return;
+    }
+    refreshing.add(guildId);
+    await interaction.reply({ content: `Refreshing **${resources.length}** published resource${resources.length === 1 ? '' : 's'}. The result is posted here when it finishes.`, flags: MessageFlags.Ephemeral });
+    const tally = { updated: 0, missing: 0, nopost: 0, failed: 0 };
+    try {
+      for (const resource of resources) {
+        const result = await refreshPost(interaction.client, resource).catch(err => {
+          console.error(`refresh of ${resource._id} failed:`, err.message);
+          return 'failed';
+        });
+        tally[result] += 1;
+      }
+    } finally {
+      refreshing.delete(guildId);
+    }
+    const notes = [
+      tally.missing && `${tally.missing} could not be found (deleted posts)`,
+      tally.nopost && `${tally.nopost} were published before edits were supported`,
+      tally.failed && `${tally.failed} could not be edited`
+    ].filter(Boolean);
+    await interaction.channel.send({
+      content: `Refreshed **${tally.updated}** of ${resources.length} resource${resources.length === 1 ? '' : 's'}.${notes.length ? ` ${notes.join(', ')}.` : ''}`,
+      allowedMentions: { parse: [] }
+    }).catch(err => console.error('refresh report failed:', err.message));
   }
 }

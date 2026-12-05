@@ -18,8 +18,8 @@ built with node, discord.js and mongodb.
 - `/mysubmissions`: your own submissions in this server with their status (pending, approved, rejected, unpublished) and the rejection reason. only you see it
 - `/bookmark add|remove|list`: save resources to your account, up to 100 per server. `add` and `remove` take a resource id (`12` or `#12`) or a title, with autocomplete. the **Bookmark** button on a post toggles the same bookmark. only you see your list
 - `/leaderboard`: top 10 contributors by published resources, with your own rank in the footer
-- `/resource edit|unpublish` (needs **Manage Messages**): `edit` changes the title, description or tags (tags on forums only) of a published resource and rewrites the post, keeping its publish date and marking it `Edited`. `unpublish` asks first, then deletes the post and drops the resource from search, bookmarks and the leaderboard. the member is not notified
-- `/configure review-channel|public-channel|reviewer-role|view|reindex` (needs **Manage Server**)
+- `/resource edit|unpublish` (needs **Manage Messages**): `edit` changes the title, description or tags (tags on forums only) of a published resource and rewrites the post, keeping its publish date. `unpublish` asks first, then deletes the post and drops the resource from search, bookmarks and the leaderboard. the member is not notified
+- `/configure review-channel|public-channel|reviewer-role|view|reindex|refresh` (needs **Manage Server**). `refresh` redraws every published resource in the current layout, turning old embed posts into the new one; posts that were deleted are skipped, and the result is posted in the channel when it finishes
 - `/ping` shows the websocket heartbeat and how long a reply takes. `/help` lists every command
 
 ## resource ids

@@ -60,7 +60,6 @@ async function upgradeEmbed(message, next, { avatarUrl, id }) {
         attached: post.attached,
         large: missing,
         publishedAt: next.doneAt,
-        edited: true,
         bookmarkId: id
       }),
       content: '',
@@ -72,6 +71,32 @@ async function upgradeEmbed(message, next, { avatarUrl, id }) {
     await message.edit({ embeds: [EmbedBuilder.from(message.embeds[0]).setTitle(next.title).setDescription(next.description)] });
     return null;
   }
+}
+
+// redraws a published post in the current layout; old embed posts are converted
+export async function refreshPost(client, resource) {
+  if (!resource.post) return 'nopost';
+  const { message } = await locate(client, resource.post);
+  if (!message) return 'missing';
+  const submitter = await client.users.fetch(resource.submitterId).catch(() => null);
+  const avatarUrl = submitter?.displayAvatarURL({ extension: 'png', size: 256 });
+  if (resource.post.v2) {
+    const files = resource.files ?? [];
+    await message.edit(publicView(resource, {
+      avatarUrl,
+      images: resource.post.images ?? [],
+      attached: resource.post.attached ?? [],
+      large: files.filter((_, i) => (resource.post.large ?? []).includes(i)),
+      publishedAt: resource.doneAt,
+      bookmarkId: resource._id
+    }));
+    return 'updated';
+  }
+  if (!message.embeds?.length) return 'missing';
+  const upgrade = await upgradeEmbed(message, resource, { avatarUrl, id: resource._id });
+  if (!upgrade) return 'failed';
+  await updateResource(resource._id, upgrade);
+  return 'updated';
 }
 
 async function find(interaction, id) {
@@ -149,7 +174,6 @@ export async function execute(interaction) {
         attached: resource.post.attached ?? [],
         large: files.filter((_, i) => (resource.post.large ?? []).includes(i)),
         publishedAt: resource.doneAt,
-        edited: true,
         bookmarkId: id
       }));
     } else if (message.embeds?.length) {
