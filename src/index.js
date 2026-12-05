@@ -170,7 +170,19 @@ client.on('interactionCreate', async (interaction) => {
   }
 });
 
-client.login(token);
+// login can hang silently when discord blocks the host's ip, so say how far it got
+client.on(Events.Debug, (message) => {
+  if (!client.isReady() && /Gateway Information|Session Limit|Connecting to|Identifying|fully ready|429|Cloudflare/i.test(message)) console.log(`login: ${message.split('\n')[0]}`);
+});
+client.rest.on('response', (request, response) => {
+  if (!client.isReady() && response.status >= 400) console.warn(`login: ${request.method} ${request.route} answered ${response.status}`);
+});
+const loginWatch = setTimeout(() => console.warn('login: still not connected after 60s, discord may be blocking this host'), 60_000);
+client.once(Events.ClientReady, () => clearTimeout(loginWatch));
+client.login(token).catch((error) => {
+  console.error('login failed:', error.status ?? '', error.message);
+  process.exit(1);
+});
 
 const port = process.env.SERVER_PORT || process.env.PORT || 3000;
 http.createServer((req, res) => {
