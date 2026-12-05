@@ -27,7 +27,7 @@ const stamp = (date = Date.now()) => `<t:${Math.floor(new Date(date).getTime() /
 export const escapeMd = (value) => String(value).replace(/[\\*_~|`>#[\]()]/g, '\\$&');
 // backslash escapes show up literally inside link text, so only brackets are swapped out
 const linkText = (value) => String(value).replace(/\[/g, '(').replace(/]/g, ')');
-export const quote = (value) => String(value).split('\n').map(line => (line ? `> ${line}` : '>')).join('\n');
+export const quote = (value) => String(value).split('\n').map(line => `> ${line || '\u200b'}`).join('\n');
 export const formatSize = (bytes) => {
   const n = Number(bytes) || 0;
   if (n < 1024) return `${n} B`;
@@ -80,7 +80,7 @@ export function reviewView(sub, { status = 'pending', by, reason, avatarUrl, att
   const heading = status === 'approved' ? 'Resource Approved' : status === 'rejected' ? 'Resource Rejected' : 'New Resource Submission';
   const line = status === 'approved' ? `approved and published by ${escapeMd(by)}`
     : status === 'rejected' ? `rejected by ${escapeMd(by)}`
-    : `${sub.type} submission from <@${sub.submitterId}>`;
+    : `${sub.type} submission from <@${sub.submitterId}>${sub.submitterName ? ` (@${escapeMd(sub.submitterName)})` : ''}`;
   const container = build(color, `## ${heading}\n-# ${line}`, status === 'pending' ? avatarUrl : null);
   if (status === 'pending' && ping) block(container, `<@&${ping}>`);
   block(container, `**Title:** ${escapeMd(sub.title)}`);
