@@ -104,7 +104,7 @@ export function reviewView(sub, { status = 'pending', by, reason, avatarUrl, att
   return { flags: V2, components };
 }
 
-export function publicView(sub, { avatarUrl, images = [], attached = [], large = [], publishedAt, edited = false, bookmarkId } = {}) {
+export function publicView(sub, { avatarUrl, images = [], attached = [], large = [], publishedAt, bookmarkId } = {}) {
   const files = sub.files ?? [];
   const container = build(COLORS.lavender, [
     `## ${escapeMd(sub.title)}${idTag(sub)}`,
@@ -124,7 +124,7 @@ export function publicView(sub, { avatarUrl, images = [], attached = [], large =
     }
     if (attached.length) container.addFileComponents(...attached.map(name => new FileBuilder().setURL(`attachment://${name}`)));
   }
-  footer(container, edited ? 'Published via Oasis / Edited' : 'Published via Oasis');
+  footer(container, 'Published via Oasis');
   const components = [container];
   if (bookmarkId) {
     components.push(new ActionRowBuilder().addComponents(
