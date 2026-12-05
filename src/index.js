@@ -39,6 +39,16 @@ const client = new Client({
   }
 });
 
+// interaction webhooks are limited per ip on shared hosts unless they carry the bot token
+const request = client.rest.request.bind(client.rest);
+client.rest.request = (options) => {
+  const route = String(options.fullRoute || '');
+  if (route.startsWith('/interactions/') || route.startsWith(`/webhooks/${clientId}/`)) {
+    options = { ...options, auth: false, headers: { ...options.headers, Authorization: `Bot ${token}` } };
+  }
+  return request(options);
+};
+
 client.once(Events.ClientReady, async () => {
   console.log(`Logged in as ${client.user.tag}!`);
 

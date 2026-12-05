@@ -169,6 +169,7 @@ async function handleDescSubmit(interaction, type, draftId) {
     type,
     guildId: interaction.guildId,
     submitterId: interaction.user.id,
+    submitterName: interaction.user.username,
     title: draft.title,
     description,
     tags: tagNames,
@@ -232,7 +233,8 @@ async function handleApprove(interaction) {
     return;
   }
 
-  await interaction.deferUpdate();
+  // the card is edited through the channel, so a throttled acknowledgement shouldn't hold up the approval
+  interaction.deferUpdate().catch(err => console.error('approve acknowledgement failed:', err.message));
 
   const legacy = interaction.message.embeds.length > 0;
   const messageId = interaction.message.id;
@@ -391,7 +393,7 @@ async function handleRejectSubmit(interaction, messageId) {
     return;
   }
 
-  await interaction.deferUpdate();
+  interaction.deferUpdate().catch(err => console.error('reject acknowledgement failed:', err.message));
 
   const reason = interaction.fields.getTextInputValue('reject-reason');
   const originalMessage = await interaction.channel.messages.fetch(messageId).catch(() => null);
