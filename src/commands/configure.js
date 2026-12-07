@@ -61,6 +61,11 @@ export const data = new SlashCommandBuilder()
 
 const refreshing = new Set();
 
+// a follow-up needs no channel permissions; the channel is the fallback once the token expires
+const report = (interaction, content) => interaction.followUp({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } })
+  .catch(() => interaction.channel?.send({ content: `${interaction.user}: ${content}`, allowedMentions: { parse: [] } }))
+  .catch(err => console.error('report failed:', err.message));
+
 export async function execute(interaction) {
   if (!interaction.guildId || !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
     await interaction.reply({ content: 'requires **Manage Server**.', flags: MessageFlags.Ephemeral });
@@ -119,8 +124,8 @@ export async function execute(interaction) {
       await interaction.reply({ content: 'set a public channel with `/configure public-channel`.', flags: MessageFlags.Ephemeral });
       return;
     }
-    await interaction.reply({ content: 'Reindexing started. The result is posted here when it finishes.', flags: MessageFlags.Ephemeral });
-    const done = (content) => interaction.channel.send({ content, allowedMentions: { parse: [] } }).catch(err => console.error('reindex report failed:', err.message));
+    await interaction.reply({ content: 'indexing older posts…', flags: MessageFlags.Ephemeral });
+    const done = (content) => report(interaction, content);
     try {
       const { added, skipped } = await backfill(channel, guildId, interaction.client.user.id);
       const numbered = await numberResources(guildId);
@@ -140,7 +145,7 @@ export async function execute(interaction) {
       return;
     }
     refreshing.add(guildId);
-    await interaction.reply({ content: `Refreshing **${resources.length}** published resource${resources.length === 1 ? '' : 's'}. The result is posted here when it finishes.`, flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: `refreshing **${resources.length}** posts…`, flags: MessageFlags.Ephemeral });
     const tally = { updated: 0, missing: 0, nopost: 0, failed: 0 };
     try {
       for (const resource of resources) {
@@ -158,9 +163,6 @@ export async function execute(interaction) {
       tally.nopost && `${tally.nopost} without post locations`,
       tally.failed && `${tally.failed} failed`
     ].filter(Boolean);
-    await interaction.channel.send({
-      content: `**${tally.updated}** refreshed${notes.length ? ` / ${notes.join(' / ')}` : ''}`,
-      allowedMentions: { parse: [] }
-    }).catch(err => console.error('refresh report failed:', err.message));
+    await report(interaction, `**${tally.updated}** refreshed${notes.length ? ` / ${notes.join(' / ')}` : ''}`);
   }
 }
