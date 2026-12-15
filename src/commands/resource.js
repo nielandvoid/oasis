@@ -1,6 +1,7 @@
 import { SlashCommandBuilder, PermissionFlagsBits, MessageFlags, ChannelType, EmbedBuilder } from 'discord.js';
 import { findResource, updateResource } from '../database.js';
 import { publicView, unpublishView, notice, escapeMd, V2 } from '../ui.js';
+import { avatarEmoji } from '../avatar.js';
 
 const MAX_TAGS = 5;
 const EPHEMERAL_V2 = MessageFlags.Ephemeral | MessageFlags.IsComponentsV2;
@@ -39,7 +40,7 @@ async function locate(client, post) {
 const IMAGE = /\.(jpg|jpeg|png|gif|webp)$/i;
 
 // old embed posts are rebuilt as containers; the embed edit is the fallback
-async function upgradeEmbed(message, next, { avatarUrl, id }) {
+async function upgradeEmbed(message, next, { author, id }) {
   const atts = [...(message.attachments?.values?.() ?? [])];
   const isImage = (a) => a.contentType?.startsWith('image/') || IMAGE.test(a.name);
   const kept = atts.map(a => ({ name: a.name, size: a.size ?? 0, url: a.url }));
@@ -55,7 +56,7 @@ async function upgradeEmbed(message, next, { avatarUrl, id }) {
   try {
     await message.edit({
       ...publicView({ ...next, files }, {
-        avatarUrl,
+        author,
         images: post.images,
         attached: post.attached,
         large: missing,
@@ -79,11 +80,11 @@ export async function refreshPost(client, resource) {
   const { message } = await locate(client, resource.post);
   if (!message) return 'missing';
   const submitter = await client.users.fetch(resource.submitterId).catch(() => null);
-  const avatarUrl = submitter?.displayAvatarURL({ extension: 'png', size: 256 });
+  const author = { emoji: await avatarEmoji(client, submitter), name: submitter?.username };
   if (resource.post.v2) {
     const files = resource.files ?? [];
     await message.edit(publicView(resource, {
-      avatarUrl,
+      author,
       images: resource.post.images ?? [],
       attached: resource.post.attached ?? [],
       large: files.filter((_, i) => (resource.post.large ?? []).includes(i)),
@@ -93,7 +94,7 @@ export async function refreshPost(client, resource) {
     return 'updated';
   }
   if (!message.embeds?.length) return 'missing';
-  const upgrade = await upgradeEmbed(message, resource, { avatarUrl, id: resource._id });
+  const upgrade = await upgradeEmbed(message, resource, { author, id: resource._id });
   if (!upgrade) return 'failed';
   await updateResource(resource._id, upgrade);
   return 'updated';
@@ -163,13 +164,13 @@ export async function execute(interaction) {
 
   const next = { ...resource, ...changes };
   const submitter = await interaction.client.users.fetch(resource.submitterId).catch(() => null);
-  const avatarUrl = submitter?.displayAvatarURL({ extension: 'png', size: 256 });
+  const author = { emoji: await avatarEmoji(interaction.client, submitter), name: submitter?.username };
   let upgrade = null;
   try {
     if (resource.post.v2) {
       const files = resource.files ?? [];
       await message.edit(publicView(next, {
-        avatarUrl,
+        author,
         images: resource.post.images ?? [],
         attached: resource.post.attached ?? [],
         large: files.filter((_, i) => (resource.post.large ?? []).includes(i)),
@@ -177,7 +178,7 @@ export async function execute(interaction) {
         bookmarkId: id
       }));
     } else if (message.embeds?.length) {
-      upgrade = await upgradeEmbed(message, next, { avatarUrl, id });
+      upgrade = await upgradeEmbed(message, next, { author, id });
     }
     if (thread) {
       if (title) await thread.setName(title.length > 95 ? `${title.slice(0, 95)}...` : title);

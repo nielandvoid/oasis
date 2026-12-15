@@ -1,5 +1,6 @@
 import { Client, GatewayIntentBits, REST, Routes, Events, MessageFlags, ActivityType } from 'discord.js';
 import dotenv from 'dotenv';
+import { installInteractionRest, initialWindow, safeRoute } from './interaction-rest.js';
 import { data as submitCommand, execute as executeSubmit } from './commands/submit.js';
 import { data as configureCommand, execute as executeConfigure } from './commands/configure.js';
 import { data as pingCommand, execute as executePing } from './commands/ping.js';
@@ -39,15 +40,7 @@ const client = new Client({
   }
 });
 
-// interaction webhooks are limited per ip on shared hosts unless they carry the bot token
-const request = client.rest.request.bind(client.rest);
-client.rest.request = (options) => {
-  const route = String(options.fullRoute || '');
-  if (route.startsWith('/interactions/') || route.startsWith(`/webhooks/${clientId}/`)) {
-    options = { ...options, auth: false, headers: { ...options.headers, Authorization: `Bot ${token}` } };
-  }
-  return request(options);
-};
+installInteractionRest(client.rest);
 
 client.once(Events.ClientReady, async () => {
   console.log(`Logged in as ${client.user.tag}!`);
@@ -80,9 +73,9 @@ client.once(Events.ClientReady, async () => {
   }
 });
 
-client.rest.on('rateLimited', (info) => console.warn(`discord rate limit: ${info.method} ${info.route} waits ${info.timeToReset}ms (global: ${info.global})`));
+client.rest.on('rateLimited', (info) => console.warn(`discord rate limit: ${info.method} ${safeRoute(info.route)} waits ${info.timeToReset}ms (global: ${info.global})`));
 client.rest.on('response', (request, response) => {
-  if (request.route.startsWith('/webhooks/')) console.log(`discord ${request.method} ${request.route} answered ${response.status}`);
+  if (request.route.startsWith('/webhooks/')) console.log(`discord ${request.method} ${safeRoute(request.route)} answered ${response.status}`);
 });
 console.log(`node ${process.version}`);
 
@@ -100,6 +93,10 @@ client.on('interactionCreate', async (interaction) => {
   const label = interaction.isChatInputCommand() ? `/${interaction.commandName}` : interaction.isButton() ? `button ${interaction.customId.split(/[:|]/)[0]}` : interaction.type;
   const started = Date.now();
   const age = started - interaction.createdTimestamp;
+  if (age >= initialWindow) {
+    console.warn(`${label} expired before dispatch (age ${age}ms)`);
+    return;
+  }
   if (age > 1500) console.warn(`${label} was already ${age}ms old when it arrived (ws ping ${Math.round(client.ws.ping)}ms)`);
   const timer = setTimeout(async () => {
     console.error(`${label} still running after ${COMMAND_LIMIT_MS / 1000}s (deferred: ${interaction.deferred}, replied: ${interaction.replied})`);
@@ -158,8 +155,10 @@ client.on('interactionCreate', async (interaction) => {
 
     await handleInteraction(interaction);
   } catch (error) {
-    console.error(`${label} failed after ${Date.now() - started}ms:`, error);
+    console.error(`${label} failed after ${Date.now() - started}ms:`, error.message);
 
+    if (error.callbackFailed || [10062, 40060, 10015].includes(error.code)) return;
+    if (!interaction.deferred && !interaction.replied && Date.now() - interaction.createdTimestamp >= initialWindow) return;
     if (interaction.isRepliable()) {
       const msg = { content: 'An error occurred while executing this action.', flags: MessageFlags.Ephemeral };
       await (interaction.deferred || interaction.replied ? interaction.followUp(msg) : interaction.reply(msg)).catch(() => null);
@@ -172,10 +171,10 @@ client.on('interactionCreate', async (interaction) => {
 
 // login can hang silently when discord blocks the host's ip, so say how far it got
 client.on(Events.Debug, (message) => {
-  if (!client.isReady() && /Gateway Information|Session Limit|Connecting to|Identifying|fully ready|429|Cloudflare/i.test(message)) console.log(`login: ${message.split('\n')[0]}`);
+  if (!client.isReady() && /Gateway Information|Session Limit|Connecting to|Identifying|fully ready|429|Cloudflare/i.test(message)) console.log(`login: ${message.split('\n')[0].replace(/https?:\/\/\S+/g, '[redacted]')}`);
 });
 client.rest.on('response', (request, response) => {
-  if (!client.isReady() && response.status >= 400) console.warn(`login: ${request.method} ${request.route} answered ${response.status}`);
+  if (!client.isReady() && response.status >= 400) console.warn(`login: ${request.method} ${safeRoute(request.route)} answered ${response.status}`);
 });
 const loginWatch = setTimeout(() => console.warn('login: still not connected after 60s, discord may be blocking this host'), 60_000);
 client.once(Events.ClientReady, () => clearTimeout(loginWatch));

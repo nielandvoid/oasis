@@ -24,6 +24,7 @@ import {
 import { legacyDraft, legacySubmission, legacyApproved, legacyRejected, legacyPublicEmbed } from '../legacy.js';
 import { reviewView, publicView, dmView, notice } from '../ui.js';
 import { bannerFile } from '../banner.js';
+import { avatarEmoji } from '../avatar.js';
 import { linksOf } from '../links.js';
 
 const MAX_TAGS = 5;
@@ -289,7 +290,7 @@ async function handleApprove(interaction) {
   });
 
   const v2 = publicView({ ...sub, files: resolved.length > 0 ? resolved : sub.files }, {
-    avatarUrl: submitter?.displayAvatarURL({ extension: 'png', size: 256 }),
+    author: { emoji: await avatarEmoji(interaction.client, submitter), name: submitter?.username },
     images,
     attached,
     large,

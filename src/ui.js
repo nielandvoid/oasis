@@ -36,7 +36,8 @@ export const formatSize = (bytes) => {
 };
 
 function build(color, head, thumbnailUrl, banner = false) {
-  const container = new ContainerBuilder().setAccentColor(color);
+  const container = new ContainerBuilder();
+  if (color !== null && color !== undefined) container.setAccentColor(color);
   if (banner) container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(`attachment://${BANNER}`)));
   if (thumbnailUrl) {
     container.addSectionComponents(new SectionBuilder()
@@ -104,16 +105,12 @@ export function reviewView(sub, { status = 'pending', by, reason, avatarUrl, att
   return { flags: V2, components };
 }
 
-export function publicView(sub, { avatarUrl, images = [], attached = [], large = [], publishedAt, bookmarkId } = {}) {
+export function publicView(sub, { author, images = [], attached = [], large = [], publishedAt, bookmarkId } = {}) {
   const files = sub.files ?? [];
-  const container = build(COLORS.lavender, [
-    `## ${escapeMd(sub.title)}${idTag(sub)}`,
-    `Contributor: <@${sub.submitterId}>`,
-    '',
-    `Published: ${stamp(publishedAt)}`
-  ].join('\n'), avatarUrl);
-  block(container, `Description:\n${quote(sub.description)}`);
-  if (sub.tags?.length) block(container, `${sub.tags.length > 1 ? 'Tags' : 'Tag'}: ${chips(sub.tags)}`);
+  const byline = `${author?.emoji ? `${author.emoji}\u00a0\u00a0` : ''}<@${sub.submitterId}>${author?.name ? ` (@${escapeMd(author.name)})` : ''}`;
+  const container = build(null, byline);
+  container.addSeparatorComponents(new SeparatorBuilder().setDivider(false).setSpacing(SeparatorSpacingSize.Small));
+  container.addTextDisplayComponents(text(`${escapeMd(sub.title)}${idTag(sub)}\n${quote(sub.description)}`));
   if (sub.type === 'link') {
     block(container, linkLines(sub, false));
   } else {
@@ -124,7 +121,8 @@ export function publicView(sub, { avatarUrl, images = [], attached = [], large =
     }
     if (attached.length) container.addFileComponents(...attached.map(name => new FileBuilder().setURL(`attachment://${name}`)));
   }
-  footer(container, 'Published via Oasis');
+  if (sub.tags?.length) block(container, sub.tags.map(t => chips([t])).join(' '));
+  footer(container, `Published via Oasis | ${stamp(publishedAt)}`);
   const components = [container];
   if (bookmarkId) {
     components.push(new ActionRowBuilder().addComponents(
